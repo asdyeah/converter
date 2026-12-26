@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Конвертер</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: Segoe UI, sans-serif; margin: 0; padding: 40px 15px; background: #eef2f5; transition: .25s; }
+  body.night { background: #1b1f24; color: #e6e6e6; }
+  .panel { max-width: 340px; margin: 0 auto; background: #fff; padding: 22px; border-radius: 10px; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+  body.night .panel { background: #262b31; }
+  h2 { margin: 0 0 14px; font-size: 18px; text-align: center; }
+  select, input, button { width: 100%; padding: 8px; margin: 6px 0; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; }
+  body.night select, body.night input { background: #333a42; color: #eee; border-color: #555; }
+  button { cursor: pointer; background: #4a7dff; color: #fff; border: none; }
+  button:hover { background: #3a6ae6; }
+  #msg { color: #e04b4b; font-size: 12px; min-height: 15px; }
+  .footer { font-size: 12px; color: #888; text-align: center; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="panel">
+  <h2>Перевод величин</h2>
+  <button id="btnTheme">Тема</button>
+  <select id="selKind">
+    <option value="len">Длина</option>
+    <option value="wt">Вес</option>
+    <option value="tmp">Температура</option>
+  </select>
+  <input type="text" id="txtValue" placeholder="Число">
+  <select id="selA"></select>
+  <button id="btnSwap">⇅ Поменять</button>
+  <select id="selB"></select>
+  <input type="text" id="txtOut" readonly>
+  <div id="msg"></div>
+  <div class="footer">Работа: Залецкий Артём Андреевич, гр. 418</div>
+</div>
+
+<script>
+const COEF = {
+  len: { m: 1, km: 1000, cm: 0.01, mm: 0.001 },
+  wt:  { kg: 1, g: 0.001, t: 1000, lb: 0.4536 },
+  tmp: { C: 1, F: 1, K: 1 }
+};
+
+const kind = document.getElementById('selKind');
+const val = document.getElementById('txtValue');
+const a = document.getElementById('selA');
+const b = document.getElementById('selB');
+const out = document.getElementById('txtOut');
+const msg = document.getElementById('msg');
+
+function initUnits() {
+  const k = kind.value;
+  a.innerHTML = b.innerHTML = '';
+  for (let u in COEF[k]) {
+    a.innerHTML += `<option>${u}</option>`;
+    b.innerHTML += `<option>${u}</option>`;
+  }
+  b.selectedIndex = 1;
+}
+
+function ping() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const o = ctx.createOscillator();
+  o.connect(ctx.destination);
+  o.start();
+  o.stop(ctx.currentTime + 0.05);
+}
+
+function run() {
+  msg.textContent = '';
+  if (!val.value.trim()) { out.value = ''; return; }
+  const n = Number(val.value);
+  if (isNaN(n)) { msg.textContent = 'Неверный ввод'; out.value = ''; return; }
+
+  const k = kind.value, u1 = a.value, u2 = b.value;
+  let r;
+
+  if (k === 'tmp') {
+    let c = u1 === 'C' ? n : u1 === 'F' ? (n - 32) * 5 / 9 : n - 273.15;
+    r = u2 === 'C' ? c : u2 === 'F' ? c * 9 / 5 + 32 : c + 273.15;
+  } else {
+    r = n * COEF[k][u1] / COEF[k][u2];
+  }
+
+  out.value = r.toFixed(4);
+  ping();
+  localStorage.setItem('cv', JSON.stringify({ k, u1, u2, n: val.value }));
+}
+
+function swap() {
+  const t = a.value; a.value = b.value; b.value = t;
+  run();
+}
+
+function theme() {
+  document.body.classList.toggle('night');
+  localStorage.setItem('th', document.body.classList.contains('night'));
+}
+
+kind.onchange = () => { initUnits(); run(); };
+val.oninput = run;
+a.onchange = run;
+b.onchange = run;
+document.getElementById('btnSwap').onclick = swap;
+document.getElementById('btnTheme').onclick = theme;
+
+window.onload = () => {
+  initUnits();
+  if (localStorage.getItem('th') === 'true') document.body.classList.add('night');
+  const s = JSON.parse(localStorage.getItem('cv') || '{}');
+  if (s.k) {
+    kind.value = s.k;
+    initUnits();
+    a.value = s.u1;
+    b.value = s.u2;
+    val.value = s.n;
+    run();
+  }
+};
+</script>
+</body>
+</html>
